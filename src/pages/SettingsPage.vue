@@ -623,7 +623,7 @@ function switchLocale(locale: Locale) {
             <div v-if="securityLoading" class="security-state">{{ t("common.loading") }}</div>
             <div v-else-if="securityError" class="security-state security-error">{{ t("settings.securityLoadError") }}</div>
             <div v-else-if="!security || security.blacklist.length === 0" class="security-state">{{ t("settings.securityEmpty") }}</div>
-            <ul v-else class="security-list">
+            <ul v-else class="security-list security-list--scroll">
               <li v-for="(rule, index) in security?.blacklist ?? []" :key="index" class="security-item">
                 <span class="security-primary">{{ rule }}</span>
               </li>
