@@ -598,7 +598,7 @@ function switchLocale(locale: Locale) {
             <div v-if="securityLoading" class="security-state">{{ t("common.loading") }}</div>
             <div v-else-if="securityError" class="security-state security-error">{{ t("settings.securityLoadError") }}</div>
             <div v-else-if="!security || security.whitelist.length === 0" class="security-state">{{ t("settings.securityEmpty") }}</div>
-            <ul v-else class="security-list">
+            <ul v-else class="security-list security-list--scroll">
               <li v-for="entry in security?.whitelist ?? []" :key="entry.siteId + '|' + entry.domain" class="security-item">
                 <span class="security-primary">{{ entry.domain }}</span>
                 <span class="security-secondary">{{ entry.siteId }}</span>
@@ -896,6 +896,12 @@ function switchLocale(locale: Locale) {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.security-list--scroll {
+  max-height: 350px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .security-item {
