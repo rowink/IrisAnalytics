@@ -2,7 +2,7 @@
 import { ref, computed, inject, watch } from "vue";
 import type { Ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { Settings, Palette, Info, Code, ChevronLeft, X, Copy, Check, ExternalLink } from "@lucide/vue";
+import { Settings, Palette, Info, Code, ChevronLeft, X, Copy, Check, ExternalLink, ShieldCheck } from "@lucide/vue";
 import { useMediaQuery, useClipboard, useDebounceFn } from "@vueuse/core";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -200,11 +200,62 @@ const selectTab = (key: string) => {
 
 const goBack = () => router.push({ name: "overview" });
 
+// ── Security tab：只读展示白名单域名与黑名单 IP ──
+interface WhitelistEntry {
+  siteId: string;
+  domain: string;
+}
+
+interface SecurityConfig {
+  whitelist: WhitelistEntry[];
+  blacklist: string[];
+}
+
+const security = ref<SecurityConfig | null>(null);
+const securityLoading = ref(false);
+const securityError = ref(false);
+
+const fetchSecurity = async () => {
+  if (security.value !== null || securityLoading.value) return;
+  securityLoading.value = true;
+  securityError.value = false;
+  try {
+    const res = await fetch("/api", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "security" })
+    });
+    const data = await res.json();
+    if (data?.code === 401) {
+      router.push({ name: "login" });
+      return;
+    }
+    if (!res.ok || !data?.success) throw new Error("security fetch failed");
+    security.value = {
+      whitelist: Array.isArray(data.data?.whitelist) ? data.data.whitelist : [],
+      blacklist: Array.isArray(data.data?.blacklist) ? data.data.blacklist : []
+    };
+  } catch {
+    securityError.value = true;
+  } finally {
+    securityLoading.value = false;
+  }
+};
+
+watch(
+  activeTab,
+  (tab) => {
+    if (tab === "security") fetchSecurity();
+  },
+  { immediate: true }
+);
+
 const tabs = computed(() => [
   { key: "general", label: t("settings.general"), icon: Settings },
   { key: "tools", label: t("settings.tools"), icon: Code },
   { key: "interface", label: t("settings.interface"), icon: Code },
   { key: "appearance", label: t("settings.theme"), icon: Palette },
+  { key: "security", label: t("settings.security"), icon: ShieldCheck },
   { key: "about", label: t("settings.about"), icon: Info }
 ]);
 
@@ -528,6 +579,61 @@ function switchLocale(locale: Locale) {
           </div>
         </section>
 
+        <!-- Security: Whitelist & Blacklist -->
+        <section v-if="activeTab === 'security'" class="settings-section">
+          <h3 class="section-title">{{ t("settings.security") }}</h3>
+          <p class="section-desc">{{ t("settings.securityDesc") }}</p>
+
+          <!-- Whitelist domains -->
+          <div class="setting-card">
+            <div class="security-card-header">
+              <div class="setting-info">
+                <span class="setting-label">{{ t("settings.whitelistDomains") }}</span>
+                <span class="setting-desc">{{ t("settings.whitelistDomainsDesc") }}</span>
+              </div>
+              <div class="security-card-meta">
+                <code class="security-env">CLOUDFLARE_WEBSITE_WHITELIST</code>
+              </div>
+            </div>
+            <div v-if="securityLoading" class="security-state">{{ t("common.loading") }}</div>
+            <div v-else-if="securityError" class="security-state security-error">{{ t("settings.securityLoadError") }}</div>
+            <div v-else-if="!security || security.whitelist.length === 0" class="security-state">{{ t("settings.securityEmpty") }}</div>
+            <ul v-else class="security-list">
+              <li v-for="entry in security?.whitelist ?? []" :key="entry.siteId + '|' + entry.domain" class="security-item">
+                <span class="security-primary">{{ entry.domain }}</span>
+                <span class="security-secondary">{{ entry.siteId }}</span>
+              </li>
+            </ul>
+            <div v-if="security && !securityLoading && !securityError" class="security-footer">
+              {{ t("settings.whitelistCount", { count: security?.whitelist.length ?? 0 }) }}
+            </div>
+          </div>
+
+          <!-- Blacklist IPs -->
+          <div class="setting-card mt-5">
+            <div class="security-card-header">
+              <div class="setting-info">
+                <span class="setting-label">{{ t("settings.blacklistIps") }}</span>
+                <span class="setting-desc">{{ t("settings.blacklistIpsDesc") }}</span>
+              </div>
+              <div class="security-card-meta">
+                <code class="security-env">CLOUDFLARE_IP_BLACKLIST</code>
+              </div>
+            </div>
+            <div v-if="securityLoading" class="security-state">{{ t("common.loading") }}</div>
+            <div v-else-if="securityError" class="security-state security-error">{{ t("settings.securityLoadError") }}</div>
+            <div v-else-if="!security || security.blacklist.length === 0" class="security-state">{{ t("settings.securityEmpty") }}</div>
+            <ul v-else class="security-list">
+              <li v-for="(rule, index) in security?.blacklist ?? []" :key="index" class="security-item">
+                <span class="security-primary">{{ rule }}</span>
+              </li>
+            </ul>
+            <div v-if="security && !securityLoading && !securityError" class="security-footer">
+              {{ t("settings.blacklistCount", { count: security?.blacklist.length ?? 0 }) }}
+            </div>
+          </div>
+        </section>
+
         <!-- About -->
         <section v-if="activeTab === 'about'" class="settings-section">
           <h3 class="section-title">{{ t("settings.about") }}</h3>
@@ -748,6 +854,117 @@ function switchLocale(locale: Locale) {
 .setting-desc {
   font-size: 12px;
   color: #a1a1aa;
+}
+
+/* ── Security ── */
+.security-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+:root.dark .security-card-header {
+  border-bottom-color: #27272a;
+}
+
+.security-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.security-env {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #f4f4f5;
+  color: #52525b;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+
+:root.dark .security-env {
+  background: #18181b;
+  color: #a1a1aa;
+}
+
+.security-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.security-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.security-item:last-child {
+  border-bottom: none;
+}
+
+:root.dark .security-item {
+  border-bottom-color: #27272a;
+}
+
+.security-primary {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: #18181b;
+  word-break: break-all;
+}
+
+:root.dark .security-primary {
+  color: #e4e4e7;
+}
+
+.security-secondary {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #a1a1aa;
+  flex-shrink: 0;
+}
+
+.security-state {
+  padding: 20px;
+  font-size: 13px;
+  color: #a1a1aa;
+}
+
+.security-error {
+  color: #ef4444;
+}
+
+.security-footer {
+  padding: 10px 20px 14px;
+  border-top: 1px solid #f0f0f0;
+  font-size: 12px;
+  color: #a1a1aa;
+  text-align: right;
+}
+
+:root.dark .security-footer {
+  border-top-color: #27272a;
+}
+
+@media (max-width: 640px) {
+  .security-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .security-item {
+    flex-direction: column;
+    gap: 2px;
+  }
 }
 
 /* ── About ── */

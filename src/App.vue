@@ -1,5 +1,5 @@
 <template>
-  <section class="app" :class="{ 'app--fullscreen': route.name === 'login' || route.name === 'settings' }">
+  <section class="app" :class="{ 'app--fullscreen': route.name === 'login' || route.name === 'settings' }" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd" @touchcancel.passive="onSwipeCancel">
     <!-- Fixed Header — hidden in login, hidden on desktop for settings (has own nav) -->
     <header v-if="route.name !== 'login'" :class="{ 'header--settings': route.name === 'settings' }">
       <div class="main">
@@ -52,6 +52,7 @@ import vh from "vh-plugin";
 import { useThemeStore } from "@/stores/theme";
 import { useSettingsStore } from "@/stores/settings";
 import { useI18n } from "vue-i18n";
+import { useMediaQuery } from "@vueuse/core";
 import Sidebar from "@/components/Sidebar.vue";
 
 const theme = useThemeStore();
@@ -66,6 +67,57 @@ const activeView = computed(() => route.name as "overview" | "detail" | "setting
 const activeSite = computed(() => (route.params.id as string) || "");
 const sidebarCollapsed = ref(true);
 const mobileMenuOpen = ref(false);
+
+// ── Mobile: swipe left on a blank area to open the sidebar ──
+const isMobile = useMediaQuery("(max-width: 768px)");
+const SWIPE_THRESHOLD = 60;
+const SWIPE_MAX_DURATION = 1000;
+const NON_BLANK_SELECTOR = "button, a, input, textarea, select, label, canvas, svg, [contenteditable='true'], [role='button'], [role='link'], .nav-item, .drawer-overlay";
+
+let swipeStartX = 0;
+let swipeStartY = 0;
+let swipeStartAt = 0;
+let swipeTracking = false;
+
+const isBlankTouch = (target: EventTarget | null): boolean => {
+  const el = target as Element | null;
+  if (!el || typeof el.closest !== "function") return false;
+  return !el.closest(NON_BLANK_SELECTOR);
+};
+
+const onSwipeStart = (event: TouchEvent) => {
+  swipeTracking = false;
+  if (!isMobile.value || mobileMenuOpen.value || route.name === "login") return;
+  if (event.touches.length !== 1) return;
+  if (!isBlankTouch(event.target)) return;
+
+  const touch = event.touches[0];
+  swipeStartX = touch.clientX;
+  swipeStartY = touch.clientY;
+  swipeStartAt = Date.now();
+  swipeTracking = true;
+};
+
+const onSwipeEnd = (event: TouchEvent) => {
+  if (!swipeTracking) return;
+  swipeTracking = false;
+
+  const touch = event.changedTouches[0];
+  if (!touch) return;
+  if (Date.now() - swipeStartAt > SWIPE_MAX_DURATION) return;
+
+  const deltaX = touch.clientX - swipeStartX;
+  const deltaY = touch.clientY - swipeStartY;
+  // 左滑：水平位移向左，且明显大于垂直位移
+  if (deltaX <= -SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+    mobileMenuOpen.value = true;
+  }
+};
+
+const onSwipeCancel = () => {
+  swipeTracking = false;
+};
+
 const settings = useSettingsStore();
 const validTimes = ["today", "1d", "week", "month", "7d", "30d", "60d", "90d"];
 const timeValue = ref(validTimes.includes(settings.defaultTime) ? settings.defaultTime : "today");

@@ -101,6 +101,17 @@
   "settings.copyUrl": "Copy URL",
   "settings.topEmbedHint": "Returns the top N pages by view count (SUM(_sample_interval)); an invalid sign returns 401",
 
+  "settings.security": "Security",
+  "settings.securityDesc": "View access control configuration, including whitelisted domains and blacklisted IPs",
+  "settings.whitelistDomains": "Whitelisted Domains",
+  "settings.whitelistDomainsDesc": "Only the listed site IDs and domains may access analytics",
+  "settings.blacklistIps": "Blacklisted IPs",
+  "settings.blacklistIpsDesc": "Requests matching these addresses are rejected",
+  "settings.securityEmpty": "Not configured",
+  "settings.securityLoadError": "Failed to load security configuration",
+  "settings.whitelistCount": "Total {count} domains",
+  "settings.blacklistCount": "Total {count} IPs",
+
   "badge.labelUvToday": "Today's Visitors",
   "badge.labelUvYesterday": "Yesterday's Visitors",
   "badge.labelUvThisWeek": "This Week's Visitors",

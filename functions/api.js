@@ -1,5 +1,6 @@
 import { vh_INIT } from "./utils/init.js";
 import { createToken, verifyToken, parseCookies } from "./utils/token.js";
+import { getSecurityConfig } from "./utils/security.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -39,6 +40,9 @@ export async function onRequest({ request, env }) {
       }
       refreshedToken = await createToken(env.CLOUDFLARE_WEBSITE_PWD);
     }
+
+    // 安全配置（白名单域名 / 黑名单 IP），需在鉴权通过后返回
+    if (type === "security") return jsonResp({ success: true, data: getSecurityConfig(env) }, refreshedToken);
 
     // 是否配置Cloudflare信息
     if (!env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_API_TOKEN) return jsonResp({ success: false, message: "请设置 CLOUDFLARE_ACCOUNT_ID 和 CLOUDFLARE_API_TOKEN" });
