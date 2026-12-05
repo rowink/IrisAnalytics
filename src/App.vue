@@ -68,7 +68,7 @@ const activeSite = computed(() => (route.params.id as string) || "");
 const sidebarCollapsed = ref(true);
 const mobileMenuOpen = ref(false);
 
-// ── Mobile: swipe left on a blank area to open the sidebar ──
+// ── Mobile: swipe right on a blank area to open the sidebar ──
 const isMobile = useMediaQuery("(max-width: 768px)");
 const SWIPE_THRESHOLD = 60;
 const SWIPE_MAX_DURATION = 1000;
@@ -108,8 +108,8 @@ const onSwipeEnd = (event: TouchEvent) => {
 
   const deltaX = touch.clientX - swipeStartX;
   const deltaY = touch.clientY - swipeStartY;
-  // 左滑：水平位移向左，且明显大于垂直位移
-  if (deltaX <= -SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+  // 右滑：水平位移向右，且明显大于垂直位移
+  if (deltaX >= SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
     mobileMenuOpen.value = true;
   }
 };
