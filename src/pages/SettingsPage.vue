@@ -901,7 +901,7 @@ function switchLocale(locale: Locale) {
 .security-list--scroll {
   max-height: 350px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
 }
 
 .security-item {
