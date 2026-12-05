@@ -17,7 +17,7 @@
   <!-- ── Mobile drawer ── -->
   <Teleport to="body">
     <Transition name="drawer">
-      <div v-if="isMobile && mobileOpen" class="drawer-overlay" @click.self="$emit('close-mobile')">
+      <div v-if="isMobile && mobileOpen" class="drawer-overlay" @click.self="$emit('close-mobile')" @touchstart.passive="onDrawerSwipeStart" @touchend.passive="onDrawerSwipeEnd" @touchcancel.passive="onDrawerSwipeCancel">
         <aside class="mobile-sidebar">
           <div class="sidebar-inner">
             <div class="sidebar-header">
@@ -70,6 +70,46 @@ const onSelectOverview = () => emit("select-overview");
 const onSelectSite = (siteId: string) => {
   emit("select-site", siteId);
   emit("close-mobile");
+};
+
+// ── Mobile: swipe left on the open drawer to close it ──
+const DRAWER_SWIPE_THRESHOLD = 60;
+const DRAWER_SWIPE_MAX_DURATION = 1000;
+
+let drawerStartX = 0;
+let drawerStartY = 0;
+let drawerStartAt = 0;
+let drawerTracking = false;
+
+const onDrawerSwipeStart = (event: TouchEvent) => {
+  drawerTracking = false;
+  if (event.touches.length !== 1) return;
+
+  const touch = event.touches[0];
+  drawerStartX = touch.clientX;
+  drawerStartY = touch.clientY;
+  drawerStartAt = Date.now();
+  drawerTracking = true;
+};
+
+const onDrawerSwipeEnd = (event: TouchEvent) => {
+  if (!drawerTracking) return;
+  drawerTracking = false;
+
+  const touch = event.changedTouches[0];
+  if (!touch) return;
+  if (Date.now() - drawerStartAt > DRAWER_SWIPE_MAX_DURATION) return;
+
+  const deltaX = touch.clientX - drawerStartX;
+  const deltaY = touch.clientY - drawerStartY;
+  // 左滑：水平位移向左，且明显大于垂直位移
+  if (deltaX <= -DRAWER_SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+    emit("close-mobile");
+  }
+};
+
+const onDrawerSwipeCancel = () => {
+  drawerTracking = false;
 };
 </script>
 
