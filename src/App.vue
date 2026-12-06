@@ -54,6 +54,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { useI18n } from "vue-i18n";
 import { useMediaQuery } from "@vueuse/core";
 import Sidebar from "@/components/Sidebar.vue";
+import { TIME_RANGE_VALUES } from "@/constants/timeRanges";
 
 const theme = useThemeStore();
 const { t } = useI18n();
@@ -124,14 +125,14 @@ const onSwipeCancel = () => {
 };
 
 const settings = useSettingsStore();
-const validTimes = ["today", "1d", "week", "month", "7d", "30d", "60d", "90d"];
-const timeValue = ref(validTimes.includes(settings.defaultTime) ? settings.defaultTime : "today");
+const isValidTime = (value: string) => (TIME_RANGE_VALUES as readonly string[]).includes(value);
+const timeValue = ref(isValidTime(settings.defaultTime) ? settings.defaultTime : "today");
 
 // ── Sync settings.defaultTime → timeValue when default changes
 watch(
   () => settings.defaultTime,
   (newVal) => {
-    timeValue.value = validTimes.includes(newVal) ? newVal : "today";
+    timeValue.value = isValidTime(newVal) ? newVal : "today";
   }
 );
 
@@ -205,42 +206,33 @@ const fetchOverviewData = async () => {
   vh.showLoading();
 
   try {
-    const results = await Promise.all(
-      sites.map(async (site) => {
-        try {
-          const [visitRes, echartsRes] = await Promise.all([
-            fetch("/api", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ type: "visit", siteID: site.id, time: timeValue.value })
-            }),
-            fetch("/api", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ type: "echarts", siteID: site.id, time: timeValue.value })
-            })
-          ]);
-
-          const visitData = await visitRes.json();
-          const echartsData = await echartsRes.json();
-
-          return {
-            siteId: site.id,
-            visit: visitData.success ? visitData.data : {},
-            echarts: echartsData.success ? echartsData.data.views : []
-          };
-        } catch (err) {
-          console.error(`Failed to fetch data for ${site.id}:`, err);
-          return { siteId: site.id, visit: {}, echarts: [] };
-        }
-      })
-    );
+    // 单次请求聚合所有站点，避免每个站点单独发起 visit + echarts 请求
+    const res = await fetch("/api", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "overview", time: timeValue.value })
+    });
+    const data = await res.json();
+    if (data.code && data.code === 401) {
+      router.push("/login");
+      return;
+    }
+    if (!data.success) {
+      toast({ description: data.message, variant: "destructive" });
+      return;
+    }
 
     const dataMap: Record<string, { visit: SiteVisitData; echarts: SiteEchartsItem[] }> = {};
-    results.forEach((r) => {
-      dataMap[r.siteId] = { visit: r.visit, echarts: r.echarts };
-    });
+    for (const site of sites) {
+      const entry = data.data?.[site.id];
+      dataMap[site.id] = {
+        visit: entry?.visit || { views: 0, visitor: 0, visit: 0 },
+        echarts: entry?.echarts?.views || []
+      };
+    }
     overviewData.value = dataMap;
+  } catch (error) {
+    console.error("Failed to fetch overview data:", error);
   } finally {
     overviewLoading.value = false;
     vh.hideLoading();

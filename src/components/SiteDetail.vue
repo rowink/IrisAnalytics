@@ -40,17 +40,7 @@
           <div class="flex items-center gap-2 text-sm text-[#52525b]">
             <Clock class="w-4 h-4" />
           </div>
-          <Select :disabled="getDatasStatus" :model-value="timeValue" @update:model-value="$emit('update:timeValue', $event)">
-            <SelectTrigger class="w-[180px]">
-              <SelectValue :placeholder="t('overview.selectPeriod')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>{{ t("cycle.time") }}</SelectLabel>
-                <SelectItem :value="i.value" v-for="i in timeList" :key="i.name">{{ i.name }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <TimeRangeSelect :disabled="getDatasStatus" :model-value="timeValue" @update:model-value="$emit('update:timeValue', $event)" />
         </div>
       </div>
     </div>
@@ -242,7 +232,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, markRaw } from "vue";
+import { ref, watch, onMounted, onBeforeUnmount, markRaw } from "vue";
 import * as echarts from "echarts";
 import { Clock, ExternalLink } from "@lucide/vue";
 import { useThemeStore } from "@/stores/theme";
@@ -251,7 +241,7 @@ import WorldMap from "@/components/WorldMap.vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TimeRangeSelect from "@/components/TimeRangeSelect.vue";
 import { useToast } from "@/components/ui/toast/use-toast";
 import vh from "vh-plugin";
 
@@ -269,16 +259,6 @@ defineEmits<{
   "update:timeValue": [value: string];
 }>();
 
-const timeList = computed(() => [
-  { name: t("time.today"), value: "today" },
-  { name: t("time.yesterday"), value: "1d" },
-  { name: t("time.thisWeek"), value: "week" },
-  { name: t("time.thisMonth"), value: "month" },
-  { name: t("time.last7days"), value: "7d" },
-  { name: t("time.last30days"), value: "30d" },
-  { name: t("time.last60days"), value: "60d" },
-  { name: t("time.last90days"), value: "90d" }
-]);
 
 // Data types
 interface ListItem {

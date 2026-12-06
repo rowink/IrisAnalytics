@@ -6,7 +6,7 @@ import { verifySign } from "../src/utils/sign.ts";
  *
  * GET /stats?siteID=<id>&time=<period>&sign=<6位签名>
  *   - siteID: 网站标识（必填）
- *   - time:   统计周期，默认 today（today/1d/week/month/7d/30d/60d/90d）
+ *   - time:   统计周期，默认 today（today/1d/3d/week/month/7d/15d/30d/60d/90d）
  *   - sign:   6 位访问签名（由 网站ID|部署域名|盐 计算）；无效/缺失时返回 401
  *
  * 返回聚合数据（仅 pv/uv/visit 三个数字，不含路径/来源等明细），
@@ -20,7 +20,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "*"
 };
 
-const TIME_ARR = ["today", "1d", "week", "month", "7d", "30d", "60d", "90d"];
+const TIME_ARR = ["today", "1d", "2d", "3d", "week", "month", "7d", "15d", "30d", "60d", "90d"];
 
 // 转义 SQL 字符串字面量中的单引号（SQLite 方言：'' 表示一个字面单引号），防止拼接注入
 const escapeSql = (str) => String(str).replace(/'/g, "''");

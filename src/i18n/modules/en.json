@@ -21,9 +21,12 @@
 
   "time.today": "Today",
   "time.yesterday": "Yesterday",
+  "time.dayBeforeYesterday": "Day before yesterday",
+  "time.last3days": "Last 3 days",
   "time.thisWeek": "This Week",
   "time.thisMonth": "This Month",
   "time.last7days": "Last 7 days",
+  "time.last15days": "Last 15 days",
   "time.last30days": "Last 30 days",
   "time.last60days": "Last 60 days",
   "time.last90days": "Last 90 days",

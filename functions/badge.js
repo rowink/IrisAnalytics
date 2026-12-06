@@ -6,7 +6,7 @@ import { verifySign } from "../src/utils/sign.ts";
  *
  * GET /badge?siteID=<id>&time=<period>&style=<uv|pv>&label=<title>&sign=<6位签名>
  *   - siteID: 网站标识（必填）
- *   - time:   统计周期，默认 today（today/1d/week/month/7d/30d/60d/90d）
+ *   - time:   统计周期，默认 today（today/1d/3d/week/month/7d/15d/30d/60d/90d）
  *   - style:  徽标模板，默认 uv（uv=访客数 / pv=浏览量）
  *   - label:  自定义标题文字（URL 编码），缺省时保留模板默认标题
  *   - sign:   6 位访问签名（由 网站ID|部署域名|盐 计算）；缺省/错误时返回占位数据（value=0）
@@ -21,7 +21,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "*"
 };
 
-const TIME_ARR = ["today", "1d", "week", "month", "7d", "30d", "60d", "90d"];
+const TIME_ARR = ["today", "1d", "2d", "3d", "week", "month", "7d", "15d", "30d", "60d", "90d"];
 const STYLE_ARR = ["uv", "pv"];
 const MAX_LABEL_LENGTH = 50;
 

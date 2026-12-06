@@ -17,6 +17,10 @@ export const formatTime = (timeStr, tz) => {
   } else if (timeStr === "month") {
     startDay = now.startOf("month").tz(defaultTz).format("YYYY-MM-DD HH:mm:ss");
     endDay = now.add(1, "day").startOf("day").tz(defaultTz).format("YYYY-MM-DD HH:mm:ss");
+  } else if (timeStr === "2d") {
+    // 前天：仅覆盖一整天（now-2 00:00 ~ now-1 00:00）
+    startDay = now.subtract(2, "day").startOf("day").tz(defaultTz).format("YYYY-MM-DD HH:mm:ss");
+    endDay = now.subtract(1, "day").startOf("day").tz(defaultTz).format("YYYY-MM-DD HH:mm:ss");
   } else {
     startDay = now
       .subtract(Number(timeStr.replace("d", "")), "day")
@@ -32,7 +36,10 @@ export const formatTime = (timeStr, tz) => {
   let sqlTime = "";
   switch (timeStr) {
     case "1d":
+    case "2d":
+    case "3d":
     case "7d":
+    case "15d":
     case "30d":
     case "60d":
     case "90d":
@@ -65,6 +72,7 @@ export const countData = (arr, key, keyType, status = true) => {
       break;
 
     case "1d":
+    case "2d":
       Array.from({ length: 24 }).forEach((i, idx) => {
         timeArr[`${String(idx).padStart(2, "0")}${_StringKey}`] = 0;
       });
@@ -86,7 +94,9 @@ export const countData = (arr, key, keyType, status = true) => {
       });
       break;
 
+    case "3d":
     case "7d":
+    case "15d":
     case "30d":
     case "60d":
     case "90d":
@@ -123,7 +133,7 @@ export const echartsData = (data, key, tz) => {
     dayjs
       .utc(i.hour)
       .tz(tz)
-      .format(key === "today" || key === "1d" ? "HH" : "MM.DD");
+      .format(key === "today" || key === "1d" || key === "2d" ? "HH" : "MM.DD");
   const viewsArr = data.map((i) => ({ t_str: formatHour(i), count: Number(i.count) || 0 }));
   const visitorsArr = data.map((i) => ({ t_str: formatHour(i), count: Number(i.visitors) || 0 }));
   const now = dayjs().tz(tz);

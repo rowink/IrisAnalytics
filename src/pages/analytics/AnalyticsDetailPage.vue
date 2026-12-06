@@ -13,17 +13,7 @@
           <div class="flex items-center gap-2 text-sm text-[#52525b]">
             <Clock class="w-4 h-4" />
           </div>
-          <Select :disabled="loading" :model-value="timeValue" @update:model-value="onTimeChange">
-            <SelectTrigger class="w-[180px]">
-              <SelectValue :placeholder="t('overview.selectPeriod')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>{{ t("cycle.time") }}</SelectLabel>
-                <SelectItem :value="i.value" v-for="i in timeList" :key="i.name">{{ i.name }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <TimeRangeSelect :disabled="loading" :model-value="timeValue" @update:model-value="onTimeChange" />
         </div>
       </div>
 
@@ -57,7 +47,7 @@ import { ChevronLeft, Clock } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TimeRangeSelect from "@/components/TimeRangeSelect.vue";
 import { useToast } from "@/components/ui/toast/use-toast";
 import vh from "vh-plugin";
 
@@ -80,16 +70,6 @@ const listData = ref<ListItem[]>();
 
 const pageTitle = computed(() => (dataType.value === "ip" ? t("analyticsDetail.ip") : t("analyticsDetail.userAgent")));
 
-const timeList = computed(() => [
-  { name: t("time.today"), value: "today" },
-  { name: t("time.yesterday"), value: "1d" },
-  { name: t("time.thisWeek"), value: "week" },
-  { name: t("time.thisMonth"), value: "month" },
-  { name: t("time.last7days"), value: "7d" },
-  { name: t("time.last30days"), value: "30d" },
-  { name: t("time.last60days"), value: "60d" },
-  { name: t("time.last90days"), value: "90d" }
-]);
 
 const fetchData = async () => {
   listData.value = undefined;

@@ -5,7 +5,7 @@ import type { Ref } from "vue";
 import SiteCard from "@/components/SiteCard.vue";
 import { Input } from "@/components/ui/input";
 import { Clock, Search } from "@lucide/vue";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TimeRangeSelect from "@/components/TimeRangeSelect.vue";
 import { useI18n } from "vue-i18n";
 import { usePinnedCardsStore } from "@/stores/pinnedCards";
 
@@ -55,16 +55,6 @@ const sortedSites = computed(() => {
   return [...pinnedSites, ...unpinnedSites];
 });
 
-const timeList = computed(() => [
-  { name: t("time.today"), value: "today" },
-  { name: t("time.yesterday"), value: "1d" },
-  { name: t("time.thisWeek"), value: "week" },
-  { name: t("time.thisMonth"), value: "month" },
-  { name: t("time.last7days"), value: "7d" },
-  { name: t("time.last30days"), value: "30d" },
-  { name: t("time.last60days"), value: "60d" },
-  { name: t("time.last90days"), value: "90d" }
-]);
 </script>
 
 <template>
@@ -83,17 +73,7 @@ const timeList = computed(() => [
           <div class="flex items-center gap-2 text-sm text-[#52525b] shrink-0">
             <Clock class="w-4 h-4" />
           </div>
-          <Select :disabled="overviewLoading" :model-value="timeValue" @update:model-value="timeValue = $event">
-            <SelectTrigger class="w-full sm:w-[180px]">
-              <SelectValue :placeholder="t('overview.selectPeriod')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>{{ t("cycle.time") }}</SelectLabel>
-                <SelectItem :value="i.value" v-for="i in timeList" :key="i.name">{{ i.name }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <TimeRangeSelect :disabled="overviewLoading" :model-value="timeValue" trigger-class="w-full sm:w-[180px]" @update:model-value="timeValue = $event" />
         </div>
       </div>
 

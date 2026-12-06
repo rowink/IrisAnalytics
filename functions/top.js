@@ -6,7 +6,7 @@ import { verifySign } from "../src/utils/sign.ts";
  *
  * GET /top?siteID=<id>&time=<period>&limit=<n>&sign=<6-digit sign>
  *   - siteID: website identifier (required)
- *   - time:   stats period, default today (today/1d/week/month/7d/30d/60d/90d)
+ *   - time:   stats period, default today (today/1d/3d/week/month/7d/15d/30d/60d/90d)
  *   - limit:  number of pages to return, default 10, range 1-100
  *   - sign:   6-digit access sign (computed from websiteID|deploy-host|salt);
  *            invalid or missing sign returns 401
@@ -24,7 +24,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "*"
 };
 
-const TIME_ARR = ["today", "1d", "week", "month", "7d", "30d", "60d", "90d"];
+const TIME_ARR = ["today", "1d", "2d", "3d", "week", "month", "7d", "15d", "30d", "60d", "90d"];
 
 // 转义 SQL 字符串字面量中的单引号（SQLite 方言：'' 表示一个字面单引号），防止拼接注入
 const escapeSql = (str) => String(str).replace(/'/g, "''");

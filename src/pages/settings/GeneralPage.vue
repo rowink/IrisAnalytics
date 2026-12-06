@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TimeRangeSelect from "@/components/TimeRangeSelect.vue";
 import { useSettingsStore } from "@/stores/settings";
 import { useI18n } from "vue-i18n";
 import type { Locale } from "@/i18n/locales";
@@ -47,23 +47,7 @@ function switchLocale(locale: Locale) {
           <span class="setting-desc">{{ t("settings.defaultTimeDesc") }}</span>
         </div>
         <div class="setting-control">
-          <Select :model-value="settings.defaultTime" @update:model-value="(v: string) => (settings.defaultTime = v)">
-            <SelectTrigger class="w-[130px] sm:w-[180px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="today">{{ t("time.today") }}</SelectItem>
-                <SelectItem value="1d">{{ t("time.yesterday") }}</SelectItem>
-                <SelectItem value="week">{{ t("time.thisWeek") }}</SelectItem>
-                <SelectItem value="month">{{ t("time.thisMonth") }}</SelectItem>
-                <SelectItem value="7d">{{ t("time.last7days") }}</SelectItem>
-                <SelectItem value="30d">{{ t("time.last30days") }}</SelectItem>
-                <SelectItem value="60d">{{ t("time.last60days") }}</SelectItem>
-                <SelectItem value="90d">{{ t("time.last90days") }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <TimeRangeSelect :model-value="settings.defaultTime" trigger-class="w-[130px] sm:w-[180px]" :show-label="false" @update:model-value="(v: string) => (settings.defaultTime = v)" />
         </div>
       </div>
     </div>

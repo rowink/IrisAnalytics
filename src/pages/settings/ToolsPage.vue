@@ -2,7 +2,7 @@
 import { ref, computed, watch } from "vue";
 import { Copy, Check } from "@lucide/vue";
 import { useClipboard, useDebounceFn } from "@vueuse/core";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import TimeRangeSelect from "@/components/TimeRangeSelect.vue";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
@@ -23,16 +23,6 @@ const badgeLabelPv = ref("");
 const previewFailed = ref(false);
 const { copy: copyBadge, copied: badgeCopied } = useClipboard();
 
-const badgePeriods = [
-  { label: t("time.today"), value: "today" },
-  { label: t("time.yesterday"), value: "1d" },
-  { label: t("time.thisWeek"), value: "week" },
-  { label: t("time.thisMonth"), value: "month" },
-  { label: t("time.last7days"), value: "7d" },
-  { label: t("time.last30days"), value: "30d" },
-  { label: t("time.last60days"), value: "60d" },
-  { label: t("time.last90days"), value: "90d" }
-];
 
 const buildBadgeUrl = (style: "uv" | "pv", sign: string) => {
   const siteID = websiteId.value.trim();
@@ -174,16 +164,7 @@ watch(
           <span class="code-preview-label">{{ t("settings.badgePeriod") }}</span>
         </div>
         <div class="setting-control">
-          <Select :model-value="badgePeriod" @update:model-value="badgePeriod = $event">
-            <SelectTrigger class="w-[130px] sm:w-[180px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem v-for="p in badgePeriods" :key="p.value" :value="p.value">{{ p.label }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <TimeRangeSelect :model-value="badgePeriod" trigger-class="w-[130px] sm:w-[180px]" :show-label="false" @update:model-value="badgePeriod = $event" />
         </div>
       </div>
 
