@@ -58,12 +58,12 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/:id/analytics/:type(ip|ua)",
     name: "analytics-detail",
-    component: () => import("@/pages/AnalyticsDetailPage.vue")
+    component: () => import("@/pages/analytics/AnalyticsDetailPage.vue")
   },
   {
     path: "/:id",
-    name: "detail",
-    component: () => import("@/pages/DetailPage.vue")
+    name: "analytics",
+    component: () => import("@/pages/analytics/AnalyticsPage.vue")
   },
   {
     path: "/login",

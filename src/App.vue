@@ -64,7 +64,11 @@ const { toast } = useToast();
 
 // ── View State (route-derived) ──
 const isSettingsPage = computed(() => route.matched.some((record) => record.meta.settings === true));
-const activeView = computed(() => route.name as "overview" | "detail" | "settings");
+const activeView = computed<"overview" | "detail" | "settings">(() => {
+  if (route.name === "overview") return "overview";
+  if (isSettingsPage.value) return "settings";
+  return "detail";
+});
 const activeSite = computed(() => (route.params.id as string) || "");
 const sidebarCollapsed = ref(true);
 const mobileMenuOpen = ref(false);
