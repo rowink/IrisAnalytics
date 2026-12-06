@@ -1,7 +1,7 @@
 <template>
-  <section class="app" :class="{ 'app--fullscreen': route.name === 'login' || route.name === 'settings' }" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd" @touchcancel.passive="onSwipeCancel">
+  <section class="app" :class="{ 'app--fullscreen': route.name === 'login' || isSettingsPage }" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd" @touchcancel.passive="onSwipeCancel">
     <!-- Fixed Header — hidden in login, hidden on desktop for settings (has own nav) -->
-    <header v-if="route.name !== 'login'" :class="{ 'header--settings': route.name === 'settings' }">
+    <header v-if="route.name !== 'login'" :class="{ 'header--settings': isSettingsPage }">
       <div class="main">
         <div class="logo" @click="switchToOverview" :title="t('header.backToOverview')">
           <img class="header-logo" src="/image/moe.png" />
@@ -12,7 +12,7 @@
             <Sun v-if="!theme.isDark" class="w-5 h-5" />
             <Moon v-else class="w-5 h-5" />
           </button>
-          <button v-if="route.name !== 'settings'" class="icon-btn" @click="switchToSettings" :title="t('header.settings')">
+          <button v-if="!isSettingsPage" class="icon-btn" @click="switchToSettings" :title="t('header.settings')">
             <Settings class="w-5 h-5" />
           </button>
         </div>
@@ -23,7 +23,7 @@
     </header>
 
     <!-- App Layout (Sidebar + Main) — hidden in settings and login -->
-    <template v-if="route.name !== 'settings' && route.name !== 'login'">
+    <template v-if="!isSettingsPage && route.name !== 'login'">
       <Sidebar :collapsed="sidebarCollapsed" :siteList="siteList" :activeSite="activeSite" :activeView="activeView" :mobileOpen="mobileMenuOpen" @toggle-collapse="sidebarCollapsed = !sidebarCollapsed" @select-overview="switchToOverview" @select-site="switchToDetail" @close-mobile="mobileMenuOpen = false" />
 
       <main :class="['app-main', { 'sidebar-closed': sidebarCollapsed }]">
@@ -63,6 +63,7 @@ const route = useRoute();
 const { toast } = useToast();
 
 // ── View State (route-derived) ──
+const isSettingsPage = computed(() => route.matched.some((record) => record.meta.settings === true));
 const activeView = computed(() => route.name as "overview" | "detail" | "settings");
 const activeSite = computed(() => (route.params.id as string) || "");
 const sidebarCollapsed = ref(true);
