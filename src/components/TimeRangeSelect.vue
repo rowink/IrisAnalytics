@@ -33,7 +33,7 @@ const onValueChange = (value: string) => emit("update:modelValue", value);
     <SelectTrigger :class="triggerClass">
       <SelectValue :placeholder="t('overview.selectPeriod')" />
     </SelectTrigger>
-    <SelectContent>
+    <SelectContent class="max-h-64 sm:max-h-96">
       <SelectGroup>
         <SelectLabel v-if="showLabel">{{ t("cycle.time") }}</SelectLabel>
         <SelectItem v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</SelectItem>
