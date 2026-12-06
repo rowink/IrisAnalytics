@@ -1260,8 +1260,8 @@ function switchLocale(locale: Locale) {
 
 .check-result-icon {
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   margin-top: 1px;
   color: #dc2626;
 }
@@ -1288,8 +1288,16 @@ function switchLocale(locale: Locale) {
 .check-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   margin: 0 20px 20px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+:root.dark .check-list {
+  background: #09090b;
+  border-color: #27272a;
 }
 
 .check-item {
@@ -1297,40 +1305,20 @@ function switchLocale(locale: Locale) {
   align-items: flex-start;
   gap: 10px;
   padding: 12px 16px;
-  border: 1px solid #e4e4e7;
-  border-radius: 8px;
-  background: #f8f8f9;
 }
 
-.check-item--pass {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+.check-item + .check-item {
+  border-top: 1px solid #f0f0f0;
 }
 
-.check-item--fail {
-  border-color: #fecaca;
-  background: #fef2f2;
-}
-
-:root.dark .check-item {
-  background: #18181b;
-  border-color: #27272a;
-}
-
-:root.dark .check-item--pass {
-  border-color: rgba(34, 197, 94, 0.35);
-  background: rgba(34, 197, 94, 0.1);
-}
-
-:root.dark .check-item--fail {
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.1);
+:root.dark .check-item + .check-item {
+  border-top-color: #27272a;
 }
 
 .check-item-icon {
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   margin-top: 1px;
 }
 
@@ -1363,6 +1351,22 @@ function switchLocale(locale: Locale) {
 
 :root.dark .check-item-title {
   color: #f4f4f5;
+}
+
+.check-item--pass .check-item-title {
+  color: #15803d;
+}
+
+.check-item--fail .check-item-title {
+  color: #b91c1c;
+}
+
+:root.dark .check-item--pass .check-item-title {
+  color: #4ade80;
+}
+
+:root.dark .check-item--fail .check-item-title {
+  color: #fca5a5;
 }
 
 .check-item-detail {
