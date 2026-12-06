@@ -45,3 +45,53 @@ export function getSecurityConfig(env) {
     blacklist: parseBlacklist(env?.CLOUDFLARE_IP_BLACKLIST)
   };
 }
+
+/**
+ * 规范化用户输入的域名 / 网址，提取 host（含端口）。
+ * 支持完整 URL（如 https://example.com/path）或不带协议的裸域名（如 example.com）。
+ * @param {string|null|undefined} input 用户输入
+ * @returns {string} 规范化后的 host；无法解析时返回空字符串
+ */
+export function normalizeHost(input) {
+  if (typeof input !== "string") return "";
+  let value = input.trim();
+  if (!value) return "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = `https://${value}`;
+  try {
+    return new URL(value).host;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 校验给定「网站标识 + 域名」是否通过统计白名单。
+ * 未配置白名单时视为全站开放；匹配逻辑与 send.js 保持一致（标识与 host 需完全相等）。
+ * @param {Record<string, string>|null|undefined} env Cloudflare Pages 环境变量
+ * @param {string|null|undefined} siteId 用户输入的网站标识
+ * @param {string|null|undefined} domainInput 用户输入的域名或网址
+ * @returns {{ valid: boolean, configured: boolean, allowed: boolean, host: string, siteId: string, domainMatches: string[], siteIdMatches: string[] }}
+ */
+export function verifyWebsiteAccess(env, siteId, domainInput) {
+  const host = normalizeHost(domainInput);
+  const id = (siteId || "").trim();
+  if (!host || !id) {
+    return { valid: false, configured: false, allowed: false, host, siteId: id, domainMatches: [], siteIdMatches: [] };
+  }
+
+  const whitelist = parseWhitelist(env?.CLOUDFLARE_WEBSITE_WHITELIST);
+  if (whitelist.length === 0) {
+    return { valid: true, configured: false, allowed: true, host, siteId: id, domainMatches: [], siteIdMatches: [] };
+  }
+
+  const allowed = whitelist.some((entry) => entry.siteId === id && entry.domain === host);
+  return {
+    valid: true,
+    configured: true,
+    allowed,
+    host,
+    siteId: id,
+    domainMatches: whitelist.filter((entry) => entry.domain === host).map((entry) => entry.siteId),
+    siteIdMatches: whitelist.filter((entry) => entry.siteId === id).map((entry) => entry.domain)
+  };
+}

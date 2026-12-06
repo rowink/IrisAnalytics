@@ -8,7 +8,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import("@/pages/OverviewPage.vue")
   },
   {
-    path: "/settings/:tab(general|tools|interface|appearance|security|about)?",
+    path: "/settings/:tab(general|tools|interface|check|appearance|security|about)?",
     name: "settings",
     component: () => import("@/pages/SettingsPage.vue")
   },

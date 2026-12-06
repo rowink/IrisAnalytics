@@ -2,7 +2,7 @@
 import { ref, computed, inject, watch } from "vue";
 import type { Ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { Settings, Palette, Info, Code, ChevronLeft, X, Copy, Check, ExternalLink, ShieldCheck } from "@lucide/vue";
+import { Settings, Palette, Info, Code, ChevronLeft, X, Copy, Check, ExternalLink, ShieldCheck, ScanSearch, CircleCheck, CircleX } from "@lucide/vue";
 import { useMediaQuery, useClipboard, useDebounceFn } from "@vueuse/core";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -250,9 +250,159 @@ watch(
   { immediate: true }
 );
 
+// ── Check tab：校验分析脚本与访问白名单 ──
+interface CheckScriptResult {
+  url: string;
+  expectedSrc: string;
+  reachable: boolean;
+  found: boolean;
+  srcMatched: boolean;
+  idMatched: boolean;
+  ok: boolean;
+  srcs: string[];
+  siteIds: string[];
+}
+
+interface CheckResult {
+  valid: boolean;
+  configured: boolean;
+  allowed: boolean;
+  host: string;
+  siteId: string;
+  domainMatches: string[];
+  siteIdMatches: string[];
+  script: CheckScriptResult | null;
+}
+
+interface CheckItem {
+  key: "script" | "whitelist";
+  label: string;
+  state: "pass" | "fail";
+  detail: string;
+}
+
+const checkDomain = ref("");
+const checkSiteId = ref("");
+const checkLoading = ref(false);
+const checkError = ref(false);
+const checkResult = ref<CheckResult | null>(null);
+
+const canCheck = computed(() => checkDomain.value.trim() !== "" && checkSiteId.value.trim() !== "");
+
+const runCheck = async () => {
+  if (!canCheck.value || checkLoading.value) return;
+  checkLoading.value = true;
+  checkError.value = false;
+  checkResult.value = null;
+  try {
+    const res = await fetch("/api", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "check",
+        siteID: checkSiteId.value.trim(),
+        domain: checkDomain.value.trim(),
+        scriptUrl: `${location.origin}/tracker.min.js`
+      })
+    });
+    const data = await res.json();
+    if (data?.code === 401) {
+      router.push({ name: "login" });
+      return;
+    }
+    if (!res.ok || !data?.success) throw new Error("check failed");
+    checkResult.value = data.data as CheckResult;
+  } catch {
+    checkError.value = true;
+  } finally {
+    checkLoading.value = false;
+  }
+};
+
+const buildScriptItem = (script: CheckScriptResult | null): CheckItem => {
+  const label = t("settings.checkScriptLabel");
+  if (!script || !script.url) {
+    return { key: "script", label, state: "fail", detail: t("settings.checkResultInvalid") };
+  }
+  if (!script.reachable) {
+    return { key: "script", label, state: "fail", detail: t("settings.checkScriptUnreachable", { url: script.url }) };
+  }
+  if (!script.found) {
+    return { key: "script", label, state: "fail", detail: t("settings.checkScriptMissing") };
+  }
+  if (!script.srcMatched) {
+    return {
+      key: "script",
+      label,
+      state: "fail",
+      detail: t("settings.checkScriptSrcMismatch", {
+        expected: script.expectedSrc,
+        actual: script.srcs.join(", ") || "-"
+      })
+    };
+  }
+  if (!script.idMatched) {
+    return {
+      key: "script",
+      label,
+      state: "fail",
+      detail: script.siteIds.length
+        ? t("settings.checkScriptIdMismatch", { ids: script.siteIds.join(", ") })
+        : t("settings.checkScriptNoId")
+    };
+  }
+  return { key: "script", label, state: "pass", detail: t("settings.checkScriptOk") };
+};
+
+const buildWhitelistItem = (r: CheckResult): CheckItem => {
+  const label = t("settings.checkWhitelistLabel");
+  if (!r.valid) {
+    return { key: "whitelist", label, state: "fail", detail: t("settings.checkResultInvalid") };
+  }
+  if (r.allowed) {
+    return {
+      key: "whitelist",
+      label,
+      state: "pass",
+      detail: r.configured ? t("settings.checkWhitelistOk") : t("settings.checkWhitelistPublic")
+    };
+  }
+  const hasId = r.siteIdMatches.length > 0;
+  const hasDomain = r.domainMatches.length > 0;
+  if (hasId && !hasDomain) {
+    return {
+      key: "whitelist",
+      label,
+      state: "fail",
+      detail: t("settings.checkIdMismatchDetail", { domains: r.siteIdMatches.join(", ") })
+    };
+  }
+  if (hasDomain && !hasId) {
+    return {
+      key: "whitelist",
+      label,
+      state: "fail",
+      detail: t("settings.checkDomainMismatchDetail", { ids: r.domainMatches.join(", ") })
+    };
+  }
+  return {
+    key: "whitelist",
+    label,
+    state: "fail",
+    detail: hasId && hasDomain ? t("settings.checkResultPairMismatch") : t("settings.checkResultFail")
+  };
+};
+
+const checkItems = computed<CheckItem[] | null>(() => {
+  const r = checkResult.value;
+  if (!r) return null;
+  return [buildScriptItem(r.script), buildWhitelistItem(r)];
+});
+
 const tabs = computed(() => [
   { key: "general", label: t("settings.general"), icon: Settings },
   { key: "tools", label: t("settings.tools"), icon: Code },
+  { key: "check", label: t("settings.check"), icon: ScanSearch },
   { key: "interface", label: t("settings.interface"), icon: Code },
   { key: "appearance", label: t("settings.theme"), icon: Palette },
   { key: "security", label: t("settings.security"), icon: ShieldCheck },
@@ -448,6 +598,44 @@ function switchLocale(locale: Locale) {
               </div>
               <pre class="code-block"><code>{{ apiTopUrl }}</code></pre>
               <p class="badge-embed-hint">{{ t("settings.topEmbedHint") }}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Check: Website access verification -->
+        <section v-if="activeTab === 'check'" class="settings-section">
+          <h3 class="section-title">{{ t("settings.check") }}</h3>
+          <p class="section-desc">{{ t("settings.checkDesc") }}</p>
+          <div class="setting-card">
+            <div class="check-form">
+              <label class="check-field">
+                <span class="check-label">{{ t("settings.checkDomain") }}</span>
+                <input v-model="checkDomain" type="text" class="check-input" :placeholder="t('settings.checkDomainPlaceholder')" @keyup.enter="runCheck" />
+              </label>
+              <label class="check-field">
+                <span class="check-label">{{ t("settings.websiteId") }}</span>
+                <input v-model="checkSiteId" type="text" class="check-input" :placeholder="t('settings.websiteIdPlaceholder')" @keyup.enter="runCheck" />
+              </label>
+              <button class="check-submit" :disabled="!canCheck || checkLoading" @click="runCheck">
+                {{ checkLoading ? t("common.loading") : t("settings.checkButton") }}
+              </button>
+            </div>
+
+            <div v-if="checkError" class="check-result">
+              <CircleX class="check-result-icon" />
+              <div class="check-result-content">
+                <p class="check-result-title">{{ t("settings.checkNetworkError") }}</p>
+              </div>
+            </div>
+            <div v-else-if="checkItems" class="check-list">
+              <div v-for="item in checkItems" :key="item.key" class="check-item" :class="`check-item--${item.state}`">
+                <CircleCheck v-if="item.state === 'pass'" class="check-item-icon" />
+                <CircleX v-else class="check-item-icon" />
+                <div class="check-item-content">
+                  <p class="check-item-title">{{ item.label }}</p>
+                  <p v-if="item.detail" class="check-item-detail">{{ item.detail }}</p>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -971,6 +1159,221 @@ function switchLocale(locale: Locale) {
     flex-direction: column;
     gap: 2px;
   }
+}
+
+/* ── Check ── */
+.check-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.check-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.check-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #52525b;
+}
+
+:root.dark .check-label {
+  color: #a1a1aa;
+}
+
+.check-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  background: #fff;
+  color: #18181b;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+
+.check-input::placeholder {
+  color: #a1a1aa;
+}
+
+.check-input:focus {
+  border-color: #4f6ef7;
+}
+
+:root.dark .check-input {
+  background: #09090b;
+  border-color: #27272a;
+  color: #f4f4f5;
+}
+
+:root.dark .check-input:focus {
+  border-color: #4f6ef7;
+}
+
+.check-submit {
+  align-self: flex-start;
+  height: 36px;
+  padding: 0 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  background: #4f6ef7;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    opacity 0.15s;
+}
+
+.check-submit:hover:not(:disabled) {
+  background: #3b5bf7;
+}
+
+.check-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.check-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 20px 20px;
+  padding: 12px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+}
+
+:root.dark .check-result {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.check-result-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: #dc2626;
+}
+
+:root.dark .check-result-icon {
+  color: #fca5a5;
+}
+
+.check-result-content {
+  min-width: 0;
+}
+
+.check-result-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+:root.dark .check-result-title {
+  color: #fca5a5;
+}
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 20px 20px;
+}
+
+.check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #f8f8f9;
+}
+
+.check-item--pass {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.check-item--fail {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+:root.dark .check-item {
+  background: #18181b;
+  border-color: #27272a;
+}
+
+:root.dark .check-item--pass {
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.1);
+}
+
+:root.dark .check-item--fail {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.check-item-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+}
+
+.check-item--pass .check-item-icon {
+  color: #16a34a;
+}
+
+.check-item--fail .check-item-icon {
+  color: #dc2626;
+}
+
+:root.dark .check-item--pass .check-item-icon {
+  color: #4ade80;
+}
+
+:root.dark .check-item--fail .check-item-icon {
+  color: #fca5a5;
+}
+
+.check-item-content {
+  min-width: 0;
+}
+
+.check-item-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181b;
+}
+
+:root.dark .check-item-title {
+  color: #f4f4f5;
+}
+
+.check-item-detail {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #52525b;
+  word-break: break-all;
+}
+
+:root.dark .check-item-detail {
+  color: #a1a1aa;
 }
 
 /* ── About ── */

@@ -1,6 +1,7 @@
 import { vh_INIT } from "./utils/init.js";
 import { createToken, verifyToken, parseCookies } from "./utils/token.js";
-import { getSecurityConfig } from "./utils/security.js";
+import { getSecurityConfig, verifyWebsiteAccess } from "./utils/security.js";
+import { checkWebsiteScript } from "./utils/site-check.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -20,7 +21,7 @@ function jsonResp(data, token = null) {
 
 export async function onRequest({ request, env }) {
   try {
-    let { time, siteID, type, session } = await request.json();
+    let { time, siteID, type, session, domain, scriptUrl } = await request.json();
 
     let refreshedToken = null;
 
@@ -43,6 +44,14 @@ export async function onRequest({ request, env }) {
 
     // 安全配置（白名单域名 / 黑名单 IP），需在鉴权通过后返回
     if (type === "security") return jsonResp({ success: true, data: getSecurityConfig(env) }, refreshedToken);
+
+    // 校验「网站标识 + 域名」：抓取网站首页检查分析脚本，并核对访问白名单，供设置页「检查」工具使用
+    if (type === "check") {
+      const access = verifyWebsiteAccess(env, siteID, domain);
+      const expectedSrc = scriptUrl || `${new URL(request.url).origin}/tracker.min.js`;
+      const script = await checkWebsiteScript(access.host, access.siteId, expectedSrc);
+      return jsonResp({ success: true, data: { ...access, script } }, refreshedToken);
+    }
 
     // 是否配置Cloudflare信息
     if (!env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_API_TOKEN) return jsonResp({ success: false, message: "请设置 CLOUDFLARE_ACCOUNT_ID 和 CLOUDFLARE_API_TOKEN" });
