@@ -5,6 +5,14 @@ const TRACKER_PATH = /\/tracker\.min\.js(?:[?#].*)?$/i;
 const MAX_HTML_BYTES = 512 * 1024;
 const FETCH_TIMEOUT_MS = 10000;
 const MAX_META_REFRESH_HOPS = 3;
+const DYNAMIC_SCRIPT_CREATE_PATTERN = /createElement\s*\(\s*["']script["']\s*\)/i;
+const QUOTED_STRING_PATTERN = /(["'`])([^"'`\r\n]+)\1/g;
+const WEBSITE_ID_PATTERNS = [
+  /dataset\.websiteId\s*=\s*["'`]([^"'`]+)["'`]/i,
+  /dataset\s*\[\s*["'`]websiteId["'`]\s*\]\s*=\s*["'`]([^"'`]+)["'`]/i,
+  /setAttribute\s*\(\s*["'`]data-website-id["'`]\s*,\s*["'`]([^"'`]+)["'`]\s*\)/i,
+  /["'`]data-website-id["'`]\s*:\s*["'`]([^"'`]+)["'`]/i
+];
 
 /**
  * 检查目标网站是否已嵌入正确的分析脚本。
@@ -34,7 +42,10 @@ export async function checkWebsiteScript(host, siteId, expectedSrc) {
   result.url = pages[0].url;
   result.reachable = true;
 
-  const allScripts = pages.flatMap(({ url, html }) => extractScriptTags(html, new URL(url).origin));
+  const allScripts = pages.flatMap(({ url, html }) => {
+    const origin = new URL(url).origin;
+    return [...extractScriptTags(html, origin), ...extractDynamicScriptTags(html, origin)];
+  });
   const trackerScripts = allScripts.filter((script) => script.src && TRACKER_PATH.test(script.src));
 
   result.srcs = unique(trackerScripts.map((script) => script.src));
@@ -153,6 +164,59 @@ function readAttribute(tag, name) {
   const match = tag.match(pattern);
   if (!match) return "";
   return (match[1] ?? match[2] ?? match[3] ?? "").trim();
+}
+
+// 解析通过内联脚本动态插入分析脚本的写法（如 PaintX：createElement('script') + dataset.websiteId）。
+// 仅检查确实调用了 createElement("script") 的内联脚本，并在同一脚本块内匹配脚本地址与网站标识。
+function extractDynamicScriptTags(html, pageOrigin) {
+  const scripts = [];
+  const blockPattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let block;
+  while ((block = blockPattern.exec(html)) !== null) {
+    if (readAttribute(`<script ${block[1]}>`, "src")) continue;
+    const code = block[2];
+    if (!DYNAMIC_SCRIPT_CREATE_PATTERN.test(code)) continue;
+    const websiteIds = collectWebsiteIds(code);
+    if (websiteIds.length === 0) continue;
+    for (const source of collectScriptUrls(code, pageOrigin)) {
+      scripts.push({ src: source.src, siteId: findNearestWebsiteId(websiteIds, source.index) });
+    }
+  }
+  return scripts;
+}
+
+function collectWebsiteIds(code) {
+  const ids = [];
+  for (const pattern of WEBSITE_ID_PATTERNS) {
+    const globalPattern = new RegExp(pattern.source, "gi");
+    let match;
+    while ((match = globalPattern.exec(code)) !== null) {
+      ids.push({ siteId: match[1], index: match.index });
+    }
+    if (ids.length > 0) break;
+  }
+  return ids;
+}
+
+function collectScriptUrls(code, pageOrigin) {
+  const urls = [];
+  const pattern = new RegExp(QUOTED_STRING_PATTERN.source, "g");
+  let match;
+  while ((match = pattern.exec(code)) !== null) {
+    const raw = match[2];
+    if (!raw.includes("tracker.min.js")) continue;
+    const resolved = resolveUrl(raw, pageOrigin);
+    if (TRACKER_PATH.test(resolved)) urls.push({ src: resolved, index: match.index });
+  }
+  return urls;
+}
+
+function findNearestWebsiteId(websiteIds, index) {
+  let nearest = websiteIds[0];
+  for (const candidate of websiteIds) {
+    if (Math.abs(candidate.index - index) < Math.abs(nearest.index - index)) nearest = candidate;
+  }
+  return nearest.siteId;
 }
 
 function resolveUrl(value, base) {
